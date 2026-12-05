@@ -235,12 +235,28 @@
     <!-- Modal Riwayat Nota -->
     <div id="historyModal" class="fixed inset-0 bg-slate-900/50 hidden items-end sm:items-center justify-center sm:p-4 z-50">
         <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-                <div>
-                    <h3 class="text-base font-bold text-slate-900">Riwayat Nota Saya</h3>
-                    <p class="text-xs text-slate-500" id="historySubtitle">Memuat...</p>
+            <div class="px-5 pt-4 pb-3 bg-slate-50 border-b border-slate-200">
+                <div class="flex justify-between items-center mb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Arsip Riwayat Nota</h3>
+                        <p class="text-xs text-slate-500" id="historySubtitle">Memuat...</p>
+                    </div>
+                    <button type="button" onclick="tutupHistory()" class="p-2 text-slate-500 bg-white rounded-xl border border-slate-200 text-xs font-bold">✕</button>
                 </div>
-                <button type="button" onclick="tutupHistory()" class="p-2 text-slate-500 bg-white rounded-xl border border-slate-200 text-xs font-bold">✕</button>
+
+                <!-- Segmented Tabs: Nota Saya vs Diterima -->
+                <div class="grid grid-cols-2 bg-slate-200/70 p-1 rounded-xl gap-1">
+                    <button type="button" id="tabHistoryMine" onclick="switchHistoryTab('mine')" 
+                            class="py-2 px-2 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-xs transition-all flex items-center justify-center gap-1.5">
+                        <span>📝 Nota Saya</span>
+                        <span id="countHistoryMine" class="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700">0</span>
+                    </button>
+                    <button type="button" id="tabHistoryShared" onclick="switchHistoryTab('shared')" 
+                            class="py-2 px-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5">
+                        <span>📥 Diterima</span>
+                        <span id="countHistoryShared" class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-300/70 text-slate-700">0</span>
+                    </button>
+                </div>
             </div>
             <div id="historyList" class="p-4 overflow-y-auto space-y-3 flex-grow"></div>
             <div class="p-3 bg-slate-50 border-t border-slate-200">
@@ -255,6 +271,7 @@
     <script>
         let currentUser = null;
         let authMode = 'login';
+        let historyTab = 'mine'; // 'mine' (Nota Saya) | 'shared' (Diterima)
         let savedNotas = [];
         let isReadOnly = false;
         let activeNotaId = null;
@@ -598,6 +615,11 @@
             const badge = document.getElementById('badgeHistory');
             const subtitle = document.getElementById('historySubtitle');
             const listContainer = document.getElementById('historyList');
+            const countMineEl = document.getElementById('countHistoryMine');
+            const countSharedEl = document.getElementById('countHistoryShared');
+
+            const myNotas = savedNotas.filter(n => !n.isSharedCopy);
+            const sharedNotas = savedNotas.filter(n => n.isSharedCopy);
 
             if (savedNotas.length > 0) {
                 badge.textContent = savedNotas.length;
@@ -606,21 +628,29 @@
                 badge.classList.add('hidden');
             }
 
-            const totalSemua = savedNotas.reduce((sum, n) => sum + (n.total || 0), 0);
-            subtitle.textContent = `${savedNotas.length} nota • Total: Rp ${totalSemua.toLocaleString('id-ID')}`;
+            countMineEl.textContent = myNotas.length;
+            countSharedEl.textContent = sharedNotas.length;
 
-            if (savedNotas.length === 0) {
-                listContainer.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">Belum ada nota tersimpan.</p>`;
+            const activeList = historyTab === 'mine' ? myNotas : sharedNotas;
+            const totalTab = activeList.reduce((sum, n) => sum + (n.total || 0), 0);
+            const labelTab = historyTab === 'mine' ? 'Nota dibuat' : 'Nota diterima';
+            subtitle.textContent = `${activeList.length} ${labelTab} • Total: Rp ${totalTab.toLocaleString('id-ID')}`;
+
+            if (activeList.length === 0) {
+                const emptyMsg = historyTab === 'mine'
+                    ? 'Belum ada nota yang Anda buat.'
+                    : 'Belum ada nota kiriman orang lain yang dibuka.';
+                listContainer.innerHTML = `<p class="text-center text-xs text-slate-400 py-10">${emptyMsg}</p>`;
                 return;
             }
 
-            listContainer.innerHTML = savedNotas.map(nota => `
+            listContainer.innerHTML = activeList.map(nota => `
                 <div class="p-3.5 rounded-2xl border ${nota.isSharedCopy ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200 bg-slate-50/70'}">
                     <div class="flex justify-between items-start gap-2">
                         <div>
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <h4 class="font-bold text-sm text-slate-800">${escapeHtml(nota.judul)}</h4>
-                                ${nota.isSharedCopy ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800">📥 Diterima (Read-Only)</span>' : ''}
+                                ${nota.isSharedCopy ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800">🔒 Read-Only</span>' : ''}
                             </div>
                             <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(nota.tanggal)} • ${(nota.items || []).length} item</p>
                         </div>
@@ -633,6 +663,27 @@
                     </div>
                 </div>
             `).join('');
+        }
+
+        function switchHistoryTab(tab) {
+            historyTab = tab;
+            const tabMine = document.getElementById('tabHistoryMine');
+            const tabShared = document.getElementById('tabHistoryShared');
+            const countMine = document.getElementById('countHistoryMine');
+            const countShared = document.getElementById('countHistoryShared');
+
+            if (tab === 'mine') {
+                tabMine.className = 'py-2 px-2 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-xs transition-all flex items-center justify-center gap-1.5';
+                countMine.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700';
+                tabShared.className = 'py-2 px-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5';
+                countShared.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-slate-300/70 text-slate-700';
+            } else {
+                tabShared.className = 'py-2 px-2 text-xs font-bold rounded-lg bg-white text-amber-700 shadow-xs transition-all flex items-center justify-center gap-1.5';
+                countShared.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800';
+                tabMine.className = 'py-2 px-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5';
+                countMine.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-slate-300/70 text-slate-700';
+            }
+            updateHistoryUI();
         }
 
         function salinLinkDariHistory(notaId) {
