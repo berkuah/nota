@@ -201,6 +201,32 @@
         </div>
     </div>
 
+    <!-- Modal Preview Gambar Struk -->
+    <div id="shareImageModal" onclick="if(event.target === this) tutupShareModal()" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-4 shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="flex justify-between items-center pb-2.5 border-b border-slate-100">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Struk Gambar (PNG)</h3>
+                    <p class="text-[11px] text-slate-500">Aman dikirim ke WA & tidak bisa diedit penerima</p>
+                </div>
+                <button type="button" onclick="tutupShareModal()" class="p-1.5 text-slate-400 hover:text-slate-700 font-bold">✕</button>
+            </div>
+            <div class="my-3 overflow-y-auto bg-slate-100 p-3 rounded-xl flex justify-center">
+                <img id="notaPreviewImg" src="" alt="Preview Nota" class="max-w-full h-auto rounded-lg shadow-md">
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="kirimKeAplikasi()" 
+                        class="flex-1 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl">
+                    Kirim ke WA / Share
+                </button>
+                <a id="btnDownloadImg" href="#" download="Nota.png" 
+                   class="py-2.5 px-3.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs rounded-xl flex items-center">
+                    Unduh
+                </a>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notifikasi -->
     <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2">
         <span id="toastIcon">✅</span>
