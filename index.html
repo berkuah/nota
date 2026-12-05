@@ -14,12 +14,11 @@
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col justify-between antialiased">
 
-    <!-- =====================================================================
-         KONFIGURASI URL GOOGLE APPS SCRIPT ANDA (WAJIB DIISI!)
-         Ganti URL di bawah ini dengan link Web App (/exec) milik Anda
-         ===================================================================== -->
     <script>
+        // URL Web App Google Apps Script Anda (akhiran /exec)
         const API_URL = "https://script.google.com/macros/s/AKfycbzevYoUsJ8l6c0XeZ8-ziDVqCdyhWU1mWn8WUAtXtEMMmbRvwqmIrWuFfDKQDr9vrgWZw/exec";
+        // URL bersih halaman utama (tanpa ?share=...)
+        const BASE_HOME_URL = "https://berkuah.github.io/nota/";
     </script>
 
     <!-- =====================================================================
@@ -34,7 +33,7 @@
                     </svg>
                 </div>
                 <h1 class="text-xl font-bold tracking-tight">Nota Digital</h1>
-                <p class="text-xs text-indigo-100 mt-1">Catat transaksi & simpan riwayat ke Cloud</p>
+                <p id="authSubtitle" class="text-xs text-indigo-100 mt-1">Masuk untuk menyimpan & mencatat nota bersama</p>
             </div>
 
             <div class="p-6">
@@ -68,6 +67,12 @@
                         Masuk ke Aplikasi
                     </button>
                 </form>
+
+                <!-- Tombol Kembali ke Nota Share-an jika user membuka form login dari link ?share= -->
+                <button type="button" id="btnBackToShared" onclick="kembaliKeNotaShare()" 
+                        class="hidden mt-3 w-full py-2 text-xs font-semibold text-slate-500 hover:text-indigo-600 text-center">
+                    ← Kembali lihat nota yang dibagikan
+                </button>
             </div>
         </div>
     </section>
@@ -90,28 +95,27 @@
                         <span id="userBar" class="hidden items-center gap-1">
                             <span>•</span>
                             <span id="displayUsername" class="font-semibold text-white">User</span>
-                            <button type="button" onclick="logoutUser()" class="underline text-indigo-200 hover:text-white ml-0.5">(Keluar)</button>
                         </span>
                     </div>
                 </div>
                 <div id="headerControls" class="flex items-center gap-1.5 shrink-0">
                     <button type="button" onclick="notaBaru()" 
-                            class="bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-white transition-colors">
+                            class="bg-white/15 hover:bg-white/25 px-2.5 py-2 rounded-xl text-xs font-semibold text-white transition-colors">
                         + Baru
                     </button>
                     <button type="button" onclick="bukaHistory()" 
-                            class="bg-indigo-500/70 hover:bg-indigo-500 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1 transition-colors">
+                            class="bg-indigo-500/70 hover:bg-indigo-500 px-3 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 transition-colors">
                         <span>Riwayat</span>
-                        <span id="badgeHistory" class="bg-white text-indigo-700 text-[10px] font-bold px-1.5 rounded-full hidden">0</span>
+                        <span id="badgeHistory" class="bg-white text-indigo-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full hidden">0</span>
                     </button>
                 </div>
             </div>
 
             <!-- Banner Mode Hanya-Baca -->
-            <div id="readOnlyBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-center justify-between gap-2">
-                <span class="text-amber-800 text-xs font-medium">🔒 Mode Lihat Saja</span>
-                <button type="button" id="btnLoginFromShare" onclick="masukKeAplikasi()" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 underline whitespace-nowrap">
-                    Login / Buat Nota
+            <div id="readOnlyBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center justify-between gap-2">
+                <span id="readOnlyText" class="text-amber-800 text-xs font-medium">🔒 Mode Lihat Saja (Read-Only)</span>
+                <button type="button" id="btnLoginFromBanner" onclick="masukKeAplikasi()" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 underline whitespace-nowrap">
+                    Login / Daftar
                 </button>
             </div>
 
@@ -120,19 +124,19 @@
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
-                            <tr class="border-b-2 border-slate-200 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                                <th class="py-2 px-1.5 w-8 text-center">No</th>
-                                <th class="py-2 px-2">Item</th>
-                                <th class="py-2 px-2 text-right w-28">Harga</th>
-                                <th id="colActionHeader" class="py-2 w-7"></th>
+                            <tr class="border-b-2 border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-1.5 w-10 text-center">No</th>
+                                <th class="py-2.5 px-2">Item</th>
+                                <th class="py-2.5 px-2 text-right w-32">Harga (Rp)</th>
+                                <th id="colActionHeader" class="py-2.5 w-8"></th>
                             </tr>
                         </thead>
                         <tbody id="notaBody" class="divide-y divide-slate-100 text-sm"></tbody>
                         <tfoot>
                             <tr class="border-t-2 border-slate-800 bg-slate-50/80 font-bold text-slate-900">
-                                <td class="py-3 px-1.5 text-center text-xs text-slate-400">#</td>
-                                <td class="py-3 px-2 text-xs uppercase tracking-wider text-slate-600">Total</td>
-                                <td class="py-3 px-2 text-right text-base text-indigo-700 font-extrabold whitespace-nowrap" id="totalHarga">Rp 0</td>
+                                <td class="py-3.5 px-1.5 text-center text-xs text-slate-400">#</td>
+                                <td class="py-3.5 px-2 text-sm uppercase tracking-wide text-slate-700">Total</td>
+                                <td class="py-3.5 px-2 text-right text-base text-indigo-700 font-extrabold whitespace-nowrap" id="totalHarga">Rp 0</td>
                                 <td id="colActionFooter"></td>
                             </tr>
                         </tfoot>
@@ -140,63 +144,67 @@
                 </div>
 
                 <button type="button" id="btnTambahBaris" onclick="tambahBaris()" 
-                        class="mt-3 w-full py-2 px-4 border border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/50 text-slate-500 hover:text-indigo-600 rounded-xl text-xs font-medium flex items-center justify-center gap-1 transition-all">
+                        class="mt-3 w-full py-2.5 px-4 border border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/50 text-slate-600 hover:text-indigo-600 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-all">
                     <span>+ Tambah Item</span>
                 </button>
             </div>
 
-            <!-- Footer Aksi Minimalis (3 Tombol Utama) -->
-            <div class="bg-slate-50 px-3.5 py-3 border-t border-slate-200/80 flex items-center justify-between gap-2">
-                <!-- Kiri: Salin & Bikin Nota (saat read-only) -->
+            <!-- Footer Aksi Minimalis (Maksimal 3 Tombol Sejajar) -->
+            <div class="bg-slate-50 px-3 sm:px-4 py-3 border-t border-slate-200/80 flex items-center justify-between gap-2">
+                <!-- Kiri: Salin (atau Salin + Bikin Nota saat Read-Only) -->
                 <div class="flex items-center gap-1.5">
                     <button type="button" onclick="salinNota()" 
-                            class="py-2 px-3.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors">
+                            class="py-2.5 px-3.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm transition-colors">
                         Salin
                     </button>
-                    <button type="button" id="btnBikinNota" onclick="keHalamanBuatNota()" 
-                            class="hidden py-2 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors">
+                    <a id="btnBikinNota" href="https://berkuah.github.io/nota/" onclick="bukaHalamanBikinNota(event)"
+                       class="hidden py-2.5 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm transition-colors">
                         Bikin Nota
-                    </button>
+                    </a>
                 </div>
 
-                <!-- Tengah: Menu Bagikan / Opsi -->
-                <div id="middleActions">
-                    <button type="button" id="btnShareLink" onclick="bukaMenuOpsi()" 
-                            class="py-2 px-3.5 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl border border-slate-200 transition-colors">
-                        Bagikan ▾
-                    </button>
-                </div>
+                <!-- Tengah: Tombol Bagikan / Opsi Ringkas -->
+                <button type="button" id="btnMenuOpsi" onclick="bukaMenuOpsi()" 
+                        class="py-2.5 px-3.5 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm rounded-xl border border-slate-200 transition-colors flex items-center gap-1">
+                    <span>Bagikan</span>
+                    <span class="text-[10px] text-slate-400">▾</span>
+                </button>
 
                 <!-- Kanan: Simpan -->
                 <button type="button" id="btnSimpan" onclick="simpanNota()" 
-                        class="py-2 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors">
+                        class="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm transition-colors">
                     Simpan
                 </button>
             </div>
         </div>
     </main>
 
-    <!-- Bottom Sheet Menu Opsi Minimalis -->
-    <div id="actionSheetModal" onclick="if(event.target === this) tutupMenuOpsi()" class="fixed inset-0 bg-slate-900/50 hidden items-end sm:items-center justify-center sm:p-4 z-50">
-        <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-xs w-full p-4 shadow-2xl space-y-2">
-            <div class="flex justify-between items-center pb-2 border-b border-slate-100">
-                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Opsi Nota</span>
-                <button type="button" onclick="tutupMenuOpsi()" class="p-1 text-slate-400 hover:text-slate-700 text-xs font-bold">✕</button>
+    <!-- Bottom Sheet Menu Opsi & Bagikan (Minimalis) -->
+    <div id="opsiModal" onclick="if(event.target === this) tutupMenuOpsi()" class="fixed inset-0 bg-slate-900/40 hidden items-end sm:items-center justify-center sm:p-4 z-50">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-sm w-full p-4 shadow-2xl space-y-1.5">
+            <div class="flex justify-between items-center pb-2 mb-1 border-b border-slate-100 px-1">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Bagikan & Opsi</span>
+                <button type="button" onclick="tutupMenuOpsi()" class="text-slate-400 hover:text-slate-700 text-xs font-bold p-1">✕</button>
             </div>
             <button type="button" onclick="tutupMenuOpsi(); bagikanLinkNota();" 
-                    class="w-full py-2.5 px-3 text-left bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs rounded-xl flex items-center justify-between transition-colors">
+                    class="w-full py-3 px-3 text-left hover:bg-indigo-50 text-slate-800 font-semibold text-xs sm:text-sm rounded-xl flex items-center justify-between transition-colors">
                 <span>🔗 Salin Link Hanya-Baca</span>
-                <span class="text-[10px] text-indigo-400">Publik</span>
+                <span class="text-[11px] text-indigo-600 font-medium">Untuk WA</span>
             </button>
             <button type="button" onclick="tutupMenuOpsi(); bagikanGambarNota();" 
-                    class="w-full py-2.5 px-3 text-left bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl flex items-center justify-between transition-colors">
+                    class="w-full py-3 px-3 text-left hover:bg-sky-50 text-slate-800 font-semibold text-xs sm:text-sm rounded-xl flex items-center justify-between transition-colors">
                 <span>🖼️ Kirim Gambar Struk</span>
-                <span class="text-[10px] text-slate-400">PNG</span>
+                <span class="text-[11px] text-sky-600 font-medium">Format PNG</span>
             </button>
             <button type="button" onclick="tutupMenuOpsi(); konfirmasiReset();" 
                     class="w-full py-2.5 px-3 text-left hover:bg-rose-50 text-rose-600 font-semibold text-xs rounded-xl flex items-center justify-between transition-colors">
                 <span>🗑️ Kosongkan Lembar</span>
                 <span class="text-[10px] text-rose-400">Reset</span>
+            </button>
+            <button type="button" id="btnLogoutMenu" onclick="tutupMenuOpsi(); konfirmasiLogout();" 
+                    class="w-full py-2.5 px-3 text-left hover:bg-slate-100 text-slate-500 font-semibold text-xs rounded-xl flex items-center justify-between border-t border-slate-100 pt-2.5 transition-colors">
+                <span>🚪 Keluar Akun</span>
+                <span class="text-[10px] text-slate-400">Logout</span>
             </button>
         </div>
     </div>
@@ -245,6 +253,18 @@
         </div>
     </div>
 
+    <!-- Modal Konfirmasi Logout -->
+    <div id="logoutModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl">
+            <h3 class="text-base font-bold text-slate-900">Keluar dari Akun?</h3>
+            <p class="text-xs text-slate-500 mt-1.5">Anda perlu memasukkan username & password kembali untuk masuk.</p>
+            <div class="mt-5 flex gap-2.5">
+                <button type="button" onclick="tutupLogoutModal()" class="flex-1 py-2 bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl">Batal</button>
+                <button type="button" onclick="eksekusiLogout()" class="flex-1 py-2 bg-rose-600 text-white font-semibold text-xs rounded-xl">Ya, Keluar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Riwayat Nota -->
     <div id="historyModal" class="fixed inset-0 bg-slate-900/50 hidden items-end sm:items-center justify-center sm:p-4 z-50">
         <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
@@ -254,27 +274,35 @@
                         <h3 class="text-base font-bold text-slate-900">Arsip Riwayat Nota</h3>
                         <p class="text-xs text-slate-500" id="historySubtitle">Memuat...</p>
                     </div>
-                    <button type="button" onclick="tutupHistory()" class="p-2 text-slate-500 bg-white rounded-xl border border-slate-200 text-xs font-bold">✕</button>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="tutupHistory(); konfirmasiLogout();" 
+                                class="px-2.5 py-1.5 text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl text-[11px] font-semibold transition-colors">
+                            Keluar
+                        </button>
+                        <button type="button" onclick="tutupHistory()" class="p-2 text-slate-500 bg-white rounded-xl border border-slate-200 text-xs font-bold">✕</button>
+                    </div>
                 </div>
-
+                
                 <!-- Segmented Tabs: Nota Saya vs Diterima -->
-                <div class="grid grid-cols-2 bg-slate-200/70 p-1 rounded-xl gap-1">
-                    <button type="button" id="tabHistoryMine" onclick="switchHistoryTab('mine')" 
-                            class="py-2 px-2 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-xs transition-all flex items-center justify-center gap-1.5">
+                <div class="grid grid-cols-2 bg-slate-200/70 p-1 rounded-xl">
+                    <button type="button" id="tabHistoryOwn" onclick="switchHistoryTab('own')" 
+                            class="py-1.5 px-2 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-2xs transition-all flex items-center justify-center gap-1.5">
                         <span>📝 Nota Saya</span>
-                        <span id="countHistoryMine" class="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700">0</span>
+                        <span id="countOwnBadge" class="bg-indigo-100 text-indigo-700 text-[10px] px-1.5 py-0.2 rounded-full">0</span>
                     </button>
                     <button type="button" id="tabHistoryShared" onclick="switchHistoryTab('shared')" 
-                            class="py-2 px-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5">
+                            class="py-1.5 px-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5">
                         <span>📥 Diterima</span>
-                        <span id="countHistoryShared" class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-300/70 text-slate-700">0</span>
+                        <span id="countSharedBadge" class="bg-slate-300/70 text-slate-700 text-[10px] px-1.5 py-0.2 rounded-full">0</span>
                     </button>
                 </div>
             </div>
+
             <div id="historyList" class="p-4 overflow-y-auto space-y-3 flex-grow"></div>
+
             <div class="p-3 bg-slate-50 border-t border-slate-200">
-                <button type="button" onclick="tutupHistory(); eksekusiReset();" 
-                        class="w-full py-2.5 bg-indigo-600 text-white font-semibold text-xs rounded-xl">
+                <button type="button" onclick="tutupHistory(); bukaHalamanBikinNota();" 
+                        class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl transition-colors">
                     + Buat Nota Baru
                 </button>
             </div>
@@ -284,11 +312,11 @@
     <script>
         let currentUser = null;
         let authMode = 'login';
-        let historyTab = 'mine'; // 'mine' (Nota Saya) | 'shared' (Diterima)
+        let historyTab = 'own'; // 'own' = Nota Saya, 'shared' = Nota Diterima
         let savedNotas = [];
         let isReadOnly = false;
         let activeNotaId = null;
-        let currentSharedId = null;
+        let currentSharedNotaData = null;
         let isSaving = false;
         let currentNotaBlob = null;
         let items = [
@@ -297,29 +325,31 @@
             { id: 3, nama: '', harga: '' }
         ];
 
-        // --- HELPER KOMUNIKASI KE API APPS SCRIPT ---
-        async function apiGet(params) {
+        async function apiGet(paramsObj) {
             const url = new URL(API_URL);
-            Object.keys(params).forEach(k => url.searchParams.append(k, params[k]));
-            const res = await fetch(url.toString(), { method: 'GET', redirect: 'follow' });
+            Object.keys(paramsObj).forEach(k => url.searchParams.append(k, paramsObj[k]));
+            const res = await fetch(url.toString());
             return await res.json();
         }
 
-        async function apiPost(payload) {
+        async function apiPost(payloadObj) {
             const res = await fetch(API_URL, {
                 method: 'POST',
-                redirect: 'follow',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payloadObj)
             });
             return await res.json();
         }
 
-        // Inisialisasi Awal Saat Halaman Dibuka
+        function getShareIdFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            return (params.get('share') || '').trim();
+        }
+
         window.onload = async function() {
             setTanggalHariIni();
 
-            // Cek sesi login lokal terlebih dahulu
+            // Cek apakah user sudah pernah login sebelumnya
             const storedUser = localStorage.getItem('nota_app_user');
             if (storedUser) {
                 try {
@@ -328,55 +358,94 @@
                 } catch (e) {}
             }
 
-            // 1. Cek parameter URL ?share=ID_NOTA (Berfungsi mulus di semua HP!)
-            const urlParams = new URLSearchParams(window.location.search);
-            const shareId = urlParams.get('share');
+            const shareId = getShareIdFromUrl();
 
-            if (shareId && shareId.trim() !== '') {
-                currentSharedId = shareId.trim();
+            // 1. Jika URL memiliki parameter ?share=ID_NOTA
+            if (shareId !== '') {
                 document.getElementById('appSection').classList.remove('hidden');
-
-                if (currentUser) {
-                    document.getElementById('userBar').classList.remove('hidden');
-                    document.getElementById('userBar').classList.add('inline-flex');
-                    document.getElementById('displayUsername').textContent = currentUser.username;
-                } else {
-                    document.getElementById('userBar').classList.add('hidden');
-                    document.getElementById('userBar').classList.remove('inline-flex');
-                }
-
                 tampilkanToast('Memuat nota bersama...', '⏳');
 
                 try {
-                    const res = await apiGet({ action: 'getSharedNota', notaId: currentSharedId });
-                    if (res && res.success && res.nota) {
-                        terapkanModeReadOnly(res.nota);
+                    const data = await apiGet({ action: 'getSharedNota', notaId: shareId });
+                    if (data && data.success && data.nota) {
+                        currentSharedNotaData = data.nota;
+                        terapkanModeReadOnly(data.nota);
+
                         if (currentUser) {
-                            await rekamNotaShareKeUser(currentSharedId);
-                            muatRiwayatDariSheet();
+                            tampilkanInfoUserDiHeader();
+                            await rekamNotaShareKeRiwayat(shareId);
                         }
+                        return;
                     } else {
                         tampilkanToast('Nota tidak ditemukan atau sudah dihapus', '❌');
-                        masukKeAplikasi();
                     }
                 } catch (err) {
                     tampilkanToast('Gagal memuat nota bersama', '❌');
-                    masukKeAplikasi();
                 }
-                return;
             }
 
-            // 2. Jika sudah login dan bukan link share, langsung tampilkan aplikasi utama
+            // 2. Jika bukan halaman share & user sudah login
             if (currentUser) {
                 tampilkanAplikasiUtama();
                 return;
             }
 
-            // 3. Tampilkan layar Login / Sign-Up
+            // 3. Jika belum login sama sekali
             document.getElementById('authSection').classList.remove('hidden');
         };
 
-        // --- LOGIKA LOGIN & SIGN UP ---
+        async function rekamNotaShareKeRiwayat(sourceNotaId) {
+            if (!currentUser || !sourceNotaId) return;
+            try {
+                const res = await apiPost({
+                    action: 'recordSharedNota',
+                    userId: currentUser.userId,
+                    notaId: sourceNotaId
+                });
+                if (res && res.success && res.recorded) {
+                    tampilkanToast('Nota tersimpan ke tab Diterima!', '📥');
+                }
+                muatRiwayatDariSheet();
+            } catch (e) {}
+        }
+
+        function bukaHalamanBikinNota(event) {
+            if (event) event.preventDefault();
+            if (window.location.hostname.includes('berkuah.github.io')) {
+                window.location.href = BASE_HOME_URL;
+            } else {
+                const cleanUrl = window.location.origin + window.location.pathname;
+                window.history.replaceState({}, document.title, cleanUrl);
+                keluarDariModeReadOnly();
+            }
+        }
+
+        function keluarDariModeReadOnly() {
+            isReadOnly = false;
+            currentSharedNotaData = null;
+            activeNotaId = null;
+
+            const storeInput = document.getElementById('storeName');
+            storeInput.readOnly = false;
+
+            document.getElementById('readOnlyBanner').classList.add('hidden');
+            document.getElementById('btnBikinNota').classList.add('hidden');
+            document.getElementById('headerControls').classList.remove('hidden');
+            document.getElementById('btnTambahBaris').classList.remove('hidden');
+            document.getElementById('colActionHeader').classList.remove('hidden');
+            document.getElementById('colActionFooter').classList.remove('hidden');
+            document.getElementById('btnMenuOpsi').classList.remove('hidden');
+            document.getElementById('btnSimpan').classList.remove('hidden');
+
+            if (currentUser) {
+                tampilkanAplikasiUtama();
+                eksekusiReset();
+            } else {
+                document.getElementById('appSection').classList.add('hidden');
+                document.getElementById('authSection').classList.remove('hidden');
+            }
+        }
+
         function switchAuthMode(mode) {
             authMode = mode;
             const tabLogin = document.getElementById('tabLogin');
@@ -417,18 +486,14 @@
                     currentUser = res.user;
                     localStorage.setItem('nota_app_user', JSON.stringify(currentUser));
 
-                    // Jika login/daftar dari halaman share (?share=...), tetap pertahankan URL & rekam nota ke riwayat
-                    if (currentSharedId) {
+                    const shareId = getShareIdFromUrl();
+                    if (shareId !== '' && currentSharedNotaData) {
                         document.getElementById('authSection').classList.add('hidden');
                         document.getElementById('appSection').classList.remove('hidden');
-                        document.getElementById('userBar').classList.remove('hidden');
-                        document.getElementById('userBar').classList.add('inline-flex');
-                        document.getElementById('displayUsername').textContent = currentUser.username;
-                        document.getElementById('btnLoginFromShare').classList.add('hidden');
-
-                        await rekamNotaShareKeUser(currentSharedId);
-                        muatRiwayatDariSheet();
-                        tampilkanToast('Berhasil masuk & nota terekam ke riwayat!', '🎉');
+                        tampilkanInfoUserDiHeader();
+                        terapkanModeReadOnly(currentSharedNotaData);
+                        await rekamNotaShareKeRiwayat(shareId);
+                        tampilkanToast('Berhasil masuk! Nota tercatat di tab Diterima.', '🎉');
                     } else {
                         tampilkanAplikasiUtama();
                         tampilkanToast(authMode === 'login' ? 'Selamat datang kembali!' : 'Akun berhasil dibuat!', '🎉');
@@ -438,7 +503,7 @@
                     errEl.classList.remove('hidden');
                 }
             } catch (err) {
-                errEl.textContent = 'Terjadi kesalahan koneksi server.';
+                errEl.textContent = 'Gagal terhubung ke server Google Apps Script.';
                 errEl.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
@@ -446,7 +511,18 @@
             }
         }
 
-        function logoutUser() {
+        function konfirmasiLogout() {
+            document.getElementById('logoutModal').classList.remove('hidden');
+            document.getElementById('logoutModal').classList.add('flex');
+        }
+
+        function tutupLogoutModal() {
+            document.getElementById('logoutModal').classList.add('hidden');
+            document.getElementById('logoutModal').classList.remove('flex');
+        }
+
+        function eksekusiLogout() {
+            tutupLogoutModal();
             localStorage.removeItem('nota_app_user');
             currentUser = null;
             savedNotas = [];
@@ -457,38 +533,40 @@
         }
 
         function masukKeAplikasi() {
-            // Biarkan parameter ?share=... tetap ada di URL saat berpindah ke form login
+            const shareId = getShareIdFromUrl();
             document.getElementById('appSection').classList.add('hidden');
             document.getElementById('authSection').classList.remove('hidden');
+
+            if (shareId !== '') {
+                document.getElementById('authSubtitle').textContent = 'Login / daftar untuk menyimpan rekaman nota ini';
+                document.getElementById('btnBackToShared').classList.remove('hidden');
+            } else {
+                document.getElementById('authSubtitle').textContent = 'Masuk untuk menyimpan & mencatat nota bersama';
+                document.getElementById('btnBackToShared').classList.add('hidden');
+            }
         }
 
-        function keHalamanBuatNota() {
-            // Mengarahkan ke URL bersih tanpa ?share=... (misal https://berkuah.github.io/nota/)
-            window.location.href = window.location.origin + window.location.pathname;
+        function kembaliKeNotaShare() {
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('appSection').classList.remove('hidden');
         }
 
-        async function rekamNotaShareKeUser(notaId) {
-            if (!currentUser || !notaId) return;
-            try {
-                await apiPost({
-                    action: 'recordSharedNota',
-                    userId: currentUser.userId,
-                    notaId: notaId
-                });
-            } catch (e) {}
+        function tampilkanInfoUserDiHeader() {
+            if (!currentUser) return;
+            const userBar = document.getElementById('userBar');
+            userBar.classList.remove('hidden');
+            userBar.classList.add('flex');
+            document.getElementById('displayUsername').textContent = currentUser.username;
         }
 
         function tampilkanAplikasiUtama() {
             document.getElementById('authSection').classList.add('hidden');
             document.getElementById('appSection').classList.remove('hidden');
-            document.getElementById('userBar').classList.remove('hidden');
-            document.getElementById('userBar').classList.add('inline-flex');
-            document.getElementById('displayUsername').textContent = currentUser.username;
+            tampilkanInfoUserDiHeader();
             renderTabel();
             muatRiwayatDariSheet();
         }
 
-        // --- LOGIKA DATABASE GOOGLE SHEETS ---
         async function muatRiwayatDariSheet() {
             if (!currentUser) return;
             try {
@@ -497,11 +575,11 @@
                     savedNotas = res.notas || [];
                     updateHistoryUI();
                 }
-            } catch (err) {}
+            } catch (e) {}
         }
 
         async function simpanNota() {
-            if (!currentUser || isSaving) return;
+            if (!currentUser || isSaving || isReadOnly) return;
             const validItems = items.filter(i => i.nama.trim() !== '' || bersihkanAngka(i.harga) > 0);
             if (validItems.length === 0) {
                 tampilkanToast('Isi minimal 1 item sebelum menyimpan', '⚠️');
@@ -544,7 +622,6 @@
             }
         }
 
-        // --- FITUR SHARE LINK READ-ONLY PUBLIK (DOMAIN GITHUB PAGES BERSIH) ---
         function buatUrlShare(notaId) {
             const baseUrl = window.location.origin + window.location.pathname;
             return `${baseUrl}?share=${encodeURIComponent(notaId)}`;
@@ -559,7 +636,7 @@
             }
 
             isSaving = true;
-            const btn = document.getElementById('btnShareLink');
+            const btn = document.getElementById('btnMenuOpsi');
             btn.disabled = true;
             btn.textContent = 'Menyiapkan...';
 
@@ -582,14 +659,14 @@
                     activeNotaId = res.notaId;
                     muatRiwayatDariSheet();
                     const shareUrl = buatUrlShare(activeNotaId);
-                    salinTeksKeClipboard(shareUrl, 'Link Share (Hanya-Baca) disalin!');
+                    salinTeksKeClipboard(shareUrl, 'Link Share disalin! Siap dikirim ke WA');
                 }
             } catch (err) {
                 tampilkanToast('Gagal membuat link share', '❌');
             } finally {
                 isSaving = false;
                 btn.disabled = false;
-                btn.textContent = 'Bagikan ▾';
+                btn.innerHTML = '<span>Bagikan</span><span class="text-[10px] text-slate-400">▾</span>';
             }
         }
 
@@ -607,36 +684,55 @@
             }));
 
             document.getElementById('readOnlyBanner').classList.remove('hidden');
-            // Sembunyikan tombol Login di banner jika user sudah login
+            document.getElementById('btnBikinNota').classList.remove('hidden');
+
             if (currentUser) {
-                document.getElementById('btnLoginFromShare').classList.add('hidden');
+                document.getElementById('readOnlyText').textContent = '🔒 Nota Bersama (Tersimpan di Tab Diterima)';
+                document.getElementById('btnLoginFromBanner').classList.add('hidden');
                 document.getElementById('headerControls').classList.remove('hidden');
             } else {
-                document.getElementById('btnLoginFromShare').classList.remove('hidden');
+                document.getElementById('readOnlyText').textContent = '🔒 Mode Lihat Saja (Tidak dapat diedit)';
+                document.getElementById('btnLoginFromBanner').classList.remove('hidden');
                 document.getElementById('headerControls').classList.add('hidden');
             }
-
-            // Tampilkan tombol "Bikin Nota" di sebelah tombol "Salin"
-            document.getElementById('btnBikinNota').classList.remove('hidden');
 
             document.getElementById('btnTambahBaris').classList.add('hidden');
             document.getElementById('colActionHeader').classList.add('hidden');
             document.getElementById('colActionFooter').classList.add('hidden');
-            document.getElementById('middleActions').classList.add('hidden');
+            document.getElementById('btnMenuOpsi').classList.add('hidden');
             document.getElementById('btnSimpan').classList.add('hidden');
 
             renderTabel();
+        }
+
+        // --- LOGIKA SEGMENTED TABS RIWAYAT (NOTA SAYA VS DITERIMA) ---
+        function switchHistoryTab(tab) {
+            historyTab = tab;
+            const tabOwn = document.getElementById('tabHistoryOwn');
+            const tabShared = document.getElementById('tabHistoryShared');
+
+            if (tab === 'own') {
+                tabOwn.className = 'py-1.5 px-2 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-2xs transition-all flex items-center justify-center gap-1.5';
+                tabShared.className = 'py-1.5 px-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5';
+            } else {
+                tabShared.className = 'py-1.5 px-2 text-xs font-bold rounded-lg bg-white text-amber-700 shadow-2xs transition-all flex items-center justify-center gap-1.5';
+                tabOwn.className = 'py-1.5 px-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1.5';
+            }
+            updateHistoryUI();
         }
 
         function updateHistoryUI() {
             const badge = document.getElementById('badgeHistory');
             const subtitle = document.getElementById('historySubtitle');
             const listContainer = document.getElementById('historyList');
-            const countMineEl = document.getElementById('countHistoryMine');
-            const countSharedEl = document.getElementById('countHistoryShared');
+            const countOwnBadge = document.getElementById('countOwnBadge');
+            const countSharedBadge = document.getElementById('countSharedBadge');
 
-            const myNotas = savedNotas.filter(n => !n.isSharedCopy);
+            const ownNotas = savedNotas.filter(n => !n.isSharedCopy);
             const sharedNotas = savedNotas.filter(n => n.isSharedCopy);
+
+            countOwnBadge.textContent = ownNotas.length;
+            countSharedBadge.textContent = sharedNotas.length;
 
             if (savedNotas.length > 0) {
                 badge.textContent = savedNotas.length;
@@ -645,18 +741,15 @@
                 badge.classList.add('hidden');
             }
 
-            countMineEl.textContent = myNotas.length;
-            countSharedEl.textContent = sharedNotas.length;
-
-            const activeList = historyTab === 'mine' ? myNotas : sharedNotas;
+            const activeList = historyTab === 'own' ? ownNotas : sharedNotas;
             const totalTab = activeList.reduce((sum, n) => sum + (n.total || 0), 0);
-            const labelTab = historyTab === 'mine' ? 'Nota dibuat' : 'Nota diterima';
+            const labelTab = historyTab === 'own' ? 'nota dibuat' : 'nota diterima';
             subtitle.textContent = `${activeList.length} ${labelTab} • Total: Rp ${totalTab.toLocaleString('id-ID')}`;
 
             if (activeList.length === 0) {
-                const emptyMsg = historyTab === 'mine'
-                    ? 'Belum ada nota yang Anda buat.'
-                    : 'Belum ada nota kiriman orang lain yang dibuka.';
+                const emptyMsg = historyTab === 'own'
+                    ? 'Belum ada nota yang Anda buat sendiri.'
+                    : 'Belum ada nota hasil share-an dari orang lain.';
                 listContainer.innerHTML = `<p class="text-center text-xs text-slate-400 py-10">${emptyMsg}</p>`;
                 return;
             }
@@ -667,40 +760,21 @@
                         <div>
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <h4 class="font-bold text-sm text-slate-800">${escapeHtml(nota.judul)}</h4>
-                                ${nota.isSharedCopy ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800">🔒 Read-Only</span>' : ''}
+                                ${nota.isSharedCopy ? `<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-md">🔒 Read-Only</span>` : ''}
                             </div>
                             <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(nota.tanggal)} • ${(nota.items || []).length} item</p>
                         </div>
-                        <span class="font-extrabold text-sm text-indigo-700 whitespace-nowrap">Rp ${(nota.total || 0).toLocaleString('id-ID')}</span>
+                        <span class="font-extrabold text-sm text-indigo-700">Rp ${(nota.total || 0).toLocaleString('id-ID')}</span>
                     </div>
                     <div class="mt-3 flex gap-1.5">
-                        <button type="button" onclick="muatNota('${nota.notaId}')" class="flex-1 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-xl">${nota.isSharedCopy ? 'Lihat' : 'Buka'}</button>
-                        <button type="button" onclick="salinLinkDariHistory('${nota.sourceNotaId || nota.notaId}')" class="py-1.5 px-2.5 bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-xl">Link</button>
+                        <button type="button" onclick="muatNota('${nota.notaId}')" class="flex-1 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-xl">
+                            ${nota.isSharedCopy ? 'Lihat' : 'Buka'}
+                        </button>
+                        <button type="button" onclick="salinLinkDariHistory('${nota.isSharedCopy && nota.sourceNotaId ? nota.sourceNotaId : nota.notaId}')" class="py-1.5 px-2.5 bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-xl">Link</button>
                         <button type="button" onclick="hapusNotaHistory('${nota.notaId}')" class="py-1.5 px-2.5 bg-white text-rose-600 border border-slate-200 text-xs font-medium rounded-xl">Hapus</button>
                     </div>
                 </div>
             `).join('');
-        }
-
-        function switchHistoryTab(tab) {
-            historyTab = tab;
-            const tabMine = document.getElementById('tabHistoryMine');
-            const tabShared = document.getElementById('tabHistoryShared');
-            const countMine = document.getElementById('countHistoryMine');
-            const countShared = document.getElementById('countHistoryShared');
-
-            if (tab === 'mine') {
-                tabMine.className = 'py-2 px-2 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-xs transition-all flex items-center justify-center gap-1.5';
-                countMine.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700';
-                tabShared.className = 'py-2 px-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5';
-                countShared.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-slate-300/70 text-slate-700';
-            } else {
-                tabShared.className = 'py-2 px-2 text-xs font-bold rounded-lg bg-white text-amber-700 shadow-xs transition-all flex items-center justify-center gap-1.5';
-                countShared.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800';
-                tabMine.className = 'py-2 px-2 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-800 transition-all flex items-center justify-center gap-1.5';
-                countMine.className = 'text-[10px] px-1.5 py-0.2 rounded-full bg-slate-300/70 text-slate-700';
-            }
-            updateHistoryUI();
         }
 
         function salinLinkDariHistory(notaId) {
@@ -711,39 +785,38 @@
         function muatNota(notaId) {
             const target = savedNotas.find(n => n.notaId === notaId);
             if (!target) return;
+            tutupHistory();
 
-            // Jika ini adalah nota share-an yang diterima, buka dalam mode read-only
             if (target.isSharedCopy) {
-                currentSharedId = target.sourceNotaId || target.notaId;
+                currentSharedNotaData = target;
                 terapkanModeReadOnly(target);
-                tutupHistory();
-                tampilkanToast('Menampilkan nota diterima (Hanya-Baca)', '🔒');
+                tampilkanToast('Membuka nota diterima (Read-Only)', '🔒');
                 return;
             }
 
-            // Jika nota milik sendiri, kembalikan ke mode edit normal
             isReadOnly = false;
-            currentSharedId = null;
-            document.getElementById('storeName').readOnly = false;
+            activeNotaId = target.notaId;
+            const storeInput = document.getElementById('storeName');
+            storeInput.readOnly = false;
+            storeInput.value = target.judul || 'NOTA PEMBELIAN';
+            document.getElementById('currentDate').textContent = target.tanggal || '';
+
             document.getElementById('readOnlyBanner').classList.add('hidden');
             document.getElementById('btnBikinNota').classList.add('hidden');
             document.getElementById('btnTambahBaris').classList.remove('hidden');
             document.getElementById('colActionHeader').classList.remove('hidden');
             document.getElementById('colActionFooter').classList.remove('hidden');
-            document.getElementById('middleActions').classList.remove('hidden');
+            document.getElementById('btnMenuOpsi').classList.remove('hidden');
             document.getElementById('btnSimpan').classList.remove('hidden');
 
-            activeNotaId = target.notaId;
-            document.getElementById('storeName').value = target.judul || 'NOTA PEMBELIAN';
-            document.getElementById('currentDate').textContent = target.tanggal || '';
             items = (target.items || []).map((it, idx) => ({ id: idx + 1, nama: it.nama || '', harga: it.harga || '' }));
             if (items.length === 0) items = [{ id: 1, nama: '', harga: '' }];
             renderTabel();
-            tutupHistory();
             tampilkanToast('Nota dimuat (tekan Simpan untuk update)', '📂');
         }
 
         async function hapusNotaHistory(notaId) {
+            tampilkanToast('Menghapus...', '⏳');
             try {
                 const res = await apiPost({
                     action: 'deleteNota',
@@ -755,12 +828,11 @@
                     tampilkanToast('Nota dihapus', '🗑️');
                     muatRiwayatDariSheet();
                 }
-            } catch (err) {
+            } catch (e) {
                 tampilkanToast('Gagal menghapus nota', '❌');
             }
         }
 
-        // --- FITUR GAMBAR STRUK PNG ---
         function bagikanGambarNota() {
             const validItems = items.filter(i => i.nama.trim() !== '' || bersihkanAngka(i.harga) > 0);
             if (validItems.length === 0) {
@@ -901,17 +973,14 @@
             }
         }
 
-        // --- FUNGSI TABEL & UTILITAS NOTA ---
         function bukaMenuOpsi() {
-            const modal = document.getElementById('actionSheetModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            document.getElementById('opsiModal').classList.remove('hidden');
+            document.getElementById('opsiModal').classList.add('flex');
         }
 
         function tutupMenuOpsi() {
-            const modal = document.getElementById('actionSheetModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            document.getElementById('opsiModal').classList.add('hidden');
+            document.getElementById('opsiModal').classList.remove('flex');
         }
 
         function bukaHistory() {
@@ -1040,16 +1109,16 @@
         }
 
         function notaBaru() {
+            if (isReadOnly) {
+                bukaHalamanBikinNota();
+                return;
+            }
             const adaIsi = items.some(i => i.nama.trim() !== '' || bersihkanAngka(i.harga) > 0);
             if (adaIsi && !activeNotaId) konfirmasiReset();
             else eksekusiReset();
         }
 
         function eksekusiReset() {
-            if (currentSharedId || isReadOnly) {
-                keHalamanBuatNota();
-                return;
-            }
             activeNotaId = null;
             document.getElementById('storeName').value = 'NOTA PEMBELIAN';
             setTanggalHariIni();
@@ -1085,16 +1154,6 @@
         }
 
         function salinTeksKeClipboard(teks, pesanSukses) {
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(teks).then(() => {
-                    tampilkanToast(pesanSukses, '✅');
-                }).catch(() => fallbackCopy(teks, pesanSukses));
-            } else {
-                fallbackCopy(teks, pesanSukses);
-            }
-        }
-
-        function fallbackCopy(teks, pesanSukses) {
             const textArea = document.createElement('textarea');
             textArea.value = teks;
             textArea.style.position = 'fixed';
