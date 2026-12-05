@@ -121,8 +121,24 @@
                 </button>
             </div>
 
+            <!-- Indikator Loading Data (Skeleton Minimalis) -->
+            <div id="notaLoadingState" class="hidden p-6 space-y-4">
+                <div class="flex items-center justify-center gap-2 text-indigo-600 py-2">
+                    <svg class="animate-spin h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span class="text-xs font-semibold tracking-wide">Memuat rincian nota...</span>
+                </div>
+                <div class="space-y-2.5 animate-pulse">
+                    <div class="h-4 bg-slate-100 rounded-lg w-full"></div>
+                    <div class="h-4 bg-slate-100 rounded-lg w-5/6"></div>
+                    <div class="h-4 bg-slate-100 rounded-lg w-4/6"></div>
+                </div>
+            </div>
+
             <!-- Tabel Nota -->
-            <div class="p-3 sm:p-4">
+            <div id="notaContentArea" class="p-3 sm:p-4">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
@@ -152,7 +168,7 @@
             </div>
 
             <!-- Footer Aksi Minimalis (Maksimal 3 Tombol Sejajar) -->
-            <div class="bg-slate-50 px-3 sm:px-4 py-3 border-t border-slate-200/80 flex items-center justify-between gap-2">
+            <div id="notaFooterArea" class="bg-slate-50 px-3 sm:px-4 py-3 border-t border-slate-200/80 flex items-center justify-between gap-2">
                 <!-- Kiri: Salin (atau Salin + Bikin Nota saat Read-Only) -->
                 <div class="flex items-center gap-1.5">
                     <button type="button" onclick="salinNota()" 
@@ -327,25 +343,44 @@
             { id: 3, nama: '', harga: '' }
         ];
 
-        async function apiGet(paramsObj) {
-            const url = new URL(API_URL);
-            Object.keys(paramsObj).forEach(k => url.searchParams.append(k, paramsObj[k]));
-            const res = await fetch(url.toString());
-            return await res.json();
-        }
-
-        async function apiPost(payloadObj) {
-            const res = await fetch(API_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify(payloadObj)
-            });
-            return await res.json();
-        }
-
+        // Helper membaca parameter ?share= dari URL
         function getShareIdFromUrl() {
             const params = new URLSearchParams(window.location.search);
             return (params.get('share') || '').trim();
+        }
+
+        // Helper pemanggilan GET ke REST API Google Apps Script
+        async function apiGet(params) {
+            const url = new URL(API_URL);
+            Object.keys(params).forEach(k => url.searchParams.append(k, params[k]));
+            const response = await fetch(url.toString(), { method: 'GET' });
+            return await response.json();
+        }
+
+        // Helper pemanggilan POST ke REST API Google Apps Script
+        async function apiPost(payload) {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            return await response.json();
+        }
+
+        function setLoadingNota(isLoading) {
+            const loadingEl = document.getElementById('notaLoadingState');
+            const contentEl = document.getElementById('notaContentArea');
+            const footerEl = document.getElementById('notaFooterArea');
+
+            if (isLoading) {
+                loadingEl.classList.remove('hidden');
+                contentEl.classList.add('hidden');
+                footerEl.classList.add('hidden');
+            } else {
+                loadingEl.classList.add('hidden');
+                contentEl.classList.remove('hidden');
+                footerEl.classList.remove('hidden');
+            }
         }
 
         window.onload = async function() {
@@ -365,10 +400,12 @@
             // 1. Jika URL memiliki parameter ?share=ID_NOTA
             if (shareId !== '') {
                 document.getElementById('appSection').classList.remove('hidden');
-                tampilkanToast('Memuat nota bersama...', '⏳');
+                document.getElementById('storeName').value = 'MEMUAT NOTA...';
+                setLoadingNota(true);
 
                 try {
                     const data = await apiGet({ action: 'getSharedNota', notaId: shareId });
+                    setLoadingNota(false);
                     if (data && data.success && data.nota) {
                         currentSharedNotaData = data.nota;
                         terapkanModeReadOnly(data.nota);
@@ -379,9 +416,12 @@
                         }
                         return;
                     } else {
+                        document.getElementById('storeName').value = 'NOTA TIDAK DITEMUKAN';
                         tampilkanToast('Nota tidak ditemukan atau sudah dihapus', '❌');
                     }
                 } catch (err) {
+                    setLoadingNota(false);
+                    document.getElementById('storeName').value = 'GAGAL MEMUAT';
                     tampilkanToast('Gagal memuat nota bersama', '❌');
                 }
             }
