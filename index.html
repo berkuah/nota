@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nota Digital Sederhana</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+        }
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col justify-between antialiased">
+
+    <!-- =====================================================================
+         KONFIGURASI URL GOOGLE APPS SCRIPT ANDA (WAJIB DIISI!)
+         Ganti URL di bawah ini dengan link Web App (/exec) milik Anda
+         ===================================================================== -->
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbzevYoUsJ8l6c0XeZ8-ziDVqCdyhWU1mWn8WUAtXtEMMmbRvwqmIrWuFfDKQDr9vrgWZw/exec";
+    </script>
+
+    <!-- =====================================================================
+         HALAMAN 1: LOGIN & SIGN UP
+         ===================================================================== -->
+    <section id="authSection" class="hidden w-full max-w-sm mx-auto p-4 my-auto">
+        <div class="bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
+            <div class="bg-indigo-600 px-6 py-6 text-white text-center">
+                <div class="w-12 h-12 bg-white/15 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </div>
+                <h1 class="text-xl font-bold tracking-tight">Nota Digital</h1>
+                <p class="text-xs text-indigo-100 mt-1">Catat transaksi & simpan riwayat ke Cloud</p>
+            </div>
+
+            <div class="p-6">
+                <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-5">
+                    <button type="button" id="tabLogin" onclick="switchAuthMode('login')" 
+                            class="py-2 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-xs transition-all">
+                        Masuk (Login)
+                    </button>
+                    <button type="button" id="tabRegister" onclick="switchAuthMode('register')" 
+                            class="py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-700 transition-all">
+                        Daftar Baru
+                    </button>
+                </div>
+
+                <form id="authForm" onsubmit="submitAuth(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+                        <input type="text" id="authUsername" required minlength="3" placeholder="contoh: tokoberkah"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                        <input type="password" id="authPassword" required minlength="4" placeholder="Minimal 4 karakter"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <p id="authError" class="text-xs text-rose-600 font-medium hidden"></p>
+
+                    <button type="submit" id="btnAuthSubmit" 
+                            class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-sm rounded-xl shadow-md transition-colors">
+                        Masuk ke Aplikasi
+                    </button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         HALAMAN 2: APLIKASI NOTA UTAMA
+         ===================================================================== -->
+    <main id="appSection" class="hidden w-full max-w-md mx-auto p-4 sm:p-6 flex-grow">
+        
+        <!-- Bar Info Akun -->
+        <div id="userBar" class="flex items-center justify-between mb-3 px-1">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span class="text-xs font-semibold text-slate-600">Halo, <strong id="displayUsername" class="text-slate-900">User</strong></span>
+            </div>
+            <button type="button" onclick="logoutUser()" class="text-xs font-semibold text-rose-600 hover:text-rose-700">
+                Keluar (Logout)
+            </button>
+        </div>
+
+        <!-- Kartu Nota -->
+        <div class="bg-white rounded-2xl shadow-lg border border-slate-200/80 overflow-hidden">
+            
+            <!-- Header Nota -->
+            <div class="bg-indigo-600 px-5 py-4 text-white flex justify-between items-center">
+                <div>
+                    <input type="text" id="storeName" value="NOTA PEMBELIAN" 
+                           class="bg-transparent font-bold text-lg tracking-wide text-white placeholder-indigo-200 focus:outline-none focus:border-b focus:border-white w-full">
+                    <p id="currentDate" class="text-xs text-indigo-100 mt-0.5"></p>
+                </div>
+                <div id="headerControls" class="flex items-center gap-1.5">
+                    <button type="button" onclick="notaBaru()" 
+                            class="bg-white/15 hover:bg-white/25 px-2.5 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1 transition-colors">
+                        <span>+ Baru</span>
+                    </button>
+                    <button type="button" onclick="bukaHistory()" 
+                            class="bg-indigo-500/70 hover:bg-indigo-500 px-3 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 transition-colors">
+                        <span>Riwayat</span>
+                        <span id="badgeHistory" class="bg-white text-indigo-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full hidden">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Banner Mode Hanya-Baca -->
+            <div id="readOnlyBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center justify-between gap-2">
+                <span class="text-amber-800 text-xs font-medium">🔒 Mode Lihat Saja (Tidak dapat diedit)</span>
+                <button type="button" onclick="masukKeAplikasi()" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 underline whitespace-nowrap">
+                    Login / Buat Nota
+                </button>
+            </div>
+
+            <!-- Tabel Nota -->
+            <div class="p-3 sm:p-4">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b-2 border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-2.5 px-1.5 w-10 text-center">No</th>
+                                <th class="py-2.5 px-2">Item</th>
+                                <th class="py-2.5 px-2 text-right w-32">Harga (Rp)</th>
+                                <th id="colActionHeader" class="py-2.5 w-8"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="notaBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                        <tfoot>
+                            <tr class="border-t-2 border-slate-800 bg-slate-50/80 font-bold text-slate-900">
+                                <td class="py-3.5 px-1.5 text-center text-xs text-slate-400">#</td>
+                                <td class="py-3.5 px-2 text-sm uppercase tracking-wide text-slate-700">Total</td>
+                                <td class="py-3.5 px-2 text-right text-base text-indigo-700 font-extrabold whitespace-nowrap" id="totalHarga">Rp 0</td>
+                                <td id="colActionFooter"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <button type="button" id="btnTambahBaris" onclick="tambahBaris()" 
+                        class="mt-3 w-full py-2.5 px-4 border border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/50 text-slate-600 hover:text-indigo-600 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-all">
+                    <span>+ Tambah Item</span>
+                </button>
+            </div>
+
+            <!-- Footer Aksi: Salin (Mepet Kiri), Share & Reset (Tengah), Simpan (Mepet Kanan) -->
+            <div class="bg-slate-50 px-3 sm:px-4 py-3 border-t border-slate-200/80 flex items-center justify-between gap-1.5">
+                <!-- Kiri: Salin -->
+                <button type="button" onclick="salinNota()" 
+                        class="py-2.5 px-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm transition-colors">
+                    Salin
+                </button>
+
+                <!-- Tengah: Share Link, Gambar Struk & Reset -->
+                <div id="middleActions" class="flex items-center gap-1.5">
+                    <button type="button" id="btnShareLink" onclick="bagikanLinkNota()" 
+                            class="py-2.5 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs rounded-xl border border-indigo-200 transition-colors">
+                        Share Link
+                    </button>
+                    <button type="button" onclick="bagikanGambarNota()" title="Kirim sebagai Gambar PNG"
+                            class="py-2.5 px-2.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold text-xs rounded-xl border border-sky-200 transition-colors">
+                        🖼️ Struk
+                    </button>
+                    <button type="button" onclick="konfirmasiReset()" title="Reset"
+                            class="p-2.5 bg-white hover:bg-rose-50 text-rose-600 rounded-xl border border-slate-200 transition-colors">
+                        🗑️
+                    </button>
+                </div>
+
+                <!-- Kanan: Simpan -->
+                <button type="button" id="btnSimpan" onclick="simpanNota()" 
+                        class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm transition-colors">
+                    Simpan
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Preview Gambar Struk -->
+    <div id="shareImageModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-4 shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="flex justify-between items-center pb-2.5 border-b border-slate-100">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Struk Gambar (PNG)</h3>
+                    <p class="text-[11px] text-slate-500">Aman dikirim ke WA & tidak bisa diedit penerima</p>
+                </div>
+                <button type="button" onclick="tutupShareModal()" class="p-1.5 text-slate-400 hover:text-slate-700 font-bold">✕</button>
+            </div>
+            <div class="my-3 overflow-y-auto bg-slate-100 p-3 rounded-xl flex justify-center">
+                <img id="notaPreviewImg" src="" alt="Preview Nota" class="max-w-full h-auto rounded-lg shadow-md">
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="kirimKeAplikasi()" 
+                        class="flex-1 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl">
+                    Kirim ke WA / Share
+                </button>
+                <a id="btnDownloadImg" href="#" download="Nota.png" 
+                   class="py-2.5 px-3.5 bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs rounded-xl flex items-center">
+                    Unduh
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifikasi -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2">
+        <span id="toastIcon">✅</span>
+        <span id="toastMessage">Berhasil!</span>
+    </div>
+
+    <!-- Modal Konfirmasi Reset -->
+    <div id="resetModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl">
+            <h3 class="text-base font-bold text-slate-900">Kosongkan Nota?</h3>
+            <p class="text-xs text-slate-500 mt-1.5">Semua item pada lembar ini akan dihapus.</p>
+            <div class="mt-5 flex gap-2.5">
+                <button type="button" onclick="tutupModal()" class="flex-1 py-2 bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl">Batal</button>
+                <button type="button" onclick="eksekusiReset()" class="flex-1 py-2 bg-rose-600 text-white font-semibold text-xs rounded-xl">Ya, Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Riwayat Nota -->
+    <div id="historyModal" class="fixed inset-0 bg-slate-900/50 hidden items-end sm:items-center justify-center sm:p-4 z-50">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Riwayat Nota Saya</h3>
+                    <p class="text-xs text-slate-500" id="historySubtitle">Memuat...</p>
+                </div>
+                <button type="button" onclick="tutupHistory()" class="p-2 text-slate-500 bg-white rounded-xl border border-slate-200 text-xs font-bold">✕</button>
+            </div>
+            <div id="historyList" class="p-4 overflow-y-auto space-y-3 flex-grow"></div>
+            <div class="p-3 bg-slate-50 border-t border-slate-200">
+                <button type="button" onclick="tutupHistory(); eksekusiReset();" 
+                        class="w-full py-2.5 bg-indigo-600 text-white font-semibold text-xs rounded-xl">
+                    + Buat Nota Baru
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let authMode = 'login';
+        let savedNotas = [];
+        let isReadOnly = false;
+        let activeNotaId = null;
+        let isSaving = false;
+        let currentNotaBlob = null;
+        let items = [
+            { id: 1, nama: '', harga: '' },
+            { id: 2, nama: '', harga: '' },
+            { id: 3, nama: '', harga: '' }
+        ];
+
+        // --- HELPER KOMUNIKASI KE API APPS SCRIPT ---
+        async function apiGet(params) {
+            const url = new URL(API_URL);
+            Object.keys(params).forEach(k => url.searchParams.append(k, params[k]));
+            const res = await fetch(url.toString(), { method: 'GET', redirect: 'follow' });
+            return await res.json();
+        }
+
+        async function apiPost(payload) {
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                redirect: 'follow',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+            return await res.json();
+        }
+
+        // Inisialisasi Awal Saat Halaman Dibuka
+        window.onload = async function() {
+            setTanggalHariIni();
+
+            // 1. Cek parameter URL ?share=ID_NOTA (Berfungsi mulus di semua HP!)
+            const urlParams = new URLSearchParams(window.location.search);
+            const shareId = urlParams.get('share');
+
+            if (shareId && shareId.trim() !== '') {
+                document.getElementById('appSection').classList.remove('hidden');
+                document.getElementById('userBar').classList.add('hidden');
+                tampilkanToast('Memuat nota bersama...', '⏳');
+
+                try {
+                    const res = await apiGet({ action: 'getSharedNota', notaId: shareId.trim() });
+                    if (res && res.success && res.nota) {
+                        terapkanModeReadOnly(res.nota);
+                    } else {
+                        tampilkanToast('Nota tidak ditemukan atau sudah dihapus', '❌');
+                        masukKeAplikasi();
+                    }
+                } catch (err) {
+                    tampilkanToast('Gagal memuat nota bersama', '❌');
+                    masukKeAplikasi();
+                }
+                return;
+            }
+
+            // 2. Cek sesi login lokal
+            const storedUser = localStorage.getItem('nota_app_user');
+            if (storedUser) {
+                try {
+                    currentUser = JSON.parse(storedUser);
+                    if (currentUser && currentUser.userId) {
+                        tampilkanAplikasiUtama();
+                        return;
+                    }
+                } catch (e) {}
+            }
+
+            // 3. Tampilkan layar Login / Sign-Up
+            document.getElementById('authSection').classList.remove('hidden');
+        };
+
+        // --- LOGIKA LOGIN & SIGN UP ---
+        function switchAuthMode(mode) {
+            authMode = mode;
+            const tabLogin = document.getElementById('tabLogin');
+            const tabReg = document.getElementById('tabRegister');
+            const btnSubmit = document.getElementById('btnAuthSubmit');
+            document.getElementById('authError').classList.add('hidden');
+
+            if (mode === 'login') {
+                tabLogin.className = 'py-2 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-xs transition-all';
+                tabReg.className = 'py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-700 transition-all';
+                btnSubmit.textContent = 'Masuk ke Aplikasi';
+            } else {
+                tabReg.className = 'py-2 text-xs font-bold rounded-lg bg-white text-indigo-600 shadow-xs transition-all';
+                tabLogin.className = 'py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-700 transition-all';
+                btnSubmit.textContent = 'Daftar Akun Baru';
+            }
+        }
+
+        async function submitAuth(e) {
+            e.preventDefault();
+            const username = document.getElementById('authUsername').value.trim();
+            const password = document.getElementById('authPassword').value.trim();
+            const btn = document.getElementById('btnAuthSubmit');
+            const errEl = document.getElementById('authError');
+
+            errEl.classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = 'Memproses...';
+
+            try {
+                const res = await apiPost({
+                    action: authMode,
+                    username: username,
+                    password: password
+                });
+
+                if (res && res.success) {
+                    currentUser = res.user;
+                    localStorage.setItem('nota_app_user', JSON.stringify(currentUser));
+                    tampilkanAplikasiUtama();
+                    tampilkanToast(authMode === 'login' ? 'Selamat datang kembali!' : 'Akun berhasil dibuat!', '🎉');
+                } else {
+                    errEl.textContent = (res && res.message) || 'Gagal memproses akun.';
+                    errEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                errEl.textContent = 'Terjadi kesalahan koneksi server.';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = authMode === 'login' ? 'Masuk ke Aplikasi' : 'Daftar Akun Baru';
+            }
+        }
+
+        function logoutUser() {
+            localStorage.removeItem('nota_app_user');
+            currentUser = null;
+            savedNotas = [];
+            activeNotaId = null;
+            document.getElementById('appSection').classList.add('hidden');
+            document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('authPassword').value = '';
+        }
+
+        function masukKeAplikasi() {
+            const cleanUrl = window.location.pathname;
+            window.history.replaceState({}, document.title, cleanUrl);
+            isReadOnly = false;
+            document.getElementById('readOnlyBanner').classList.add('hidden');
+            document.getElementById('appSection').classList.add('hidden');
+            document.getElementById('authSection').classList.remove('hidden');
+        }
+
+        function tampilkanAplikasiUtama() {
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('appSection').classList.remove('hidden');
+            document.getElementById('userBar').classList.remove('hidden');
+            document.getElementById('displayUsername').textContent = currentUser.username;
+            renderTabel();
+            muatRiwayatDariSheet();
+        }
+
+        // --- LOGIKA DATABASE GOOGLE SHEETS ---
+        async function muatRiwayatDariSheet() {
+            if (!currentUser) return;
+            try {
+                const res = await apiGet({ action: 'getUserNotas', userId: currentUser.userId });
+                if (res && res.success) {
+                    savedNotas = res.notas || [];
+                    updateHistoryUI();
+                }
+            } catch (err) {}
+        }
+
+        async function simpanNota() {
+            if (!currentUser || isSaving) return;
+            const validItems = items.filter(i => i.nama.trim() !== '' || bersihkanAngka(i.harga) > 0);
+            if (validItems.length === 0) {
+                tampilkanToast('Isi minimal 1 item sebelum menyimpan', '⚠️');
+                return;
+            }
+
+            isSaving = true;
+            const btn = document.getElementById('btnSimpan');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            const payload = {
+                notaId: activeNotaId,
+                judul: document.getElementById('storeName').value.trim() || 'NOTA PEMBELIAN',
+                tanggal: document.getElementById('currentDate').textContent,
+                items: validItems.map(i => ({ nama: i.nama.trim(), harga: bersihkanAngka(i.harga) })),
+                total: validItems.reduce((sum, i) => sum + bersihkanAngka(i.harga), 0)
+            };
+
+            try {
+                const res = await apiPost({
+                    action: 'saveNota',
+                    userId: currentUser.userId,
+                    payload: payload
+                });
+
+                if (res && res.success) {
+                    activeNotaId = res.notaId;
+                    tampilkanToast(res.updated ? 'Nota berhasil diperbarui!' : 'Tersimpan ke Riwayat!', '💾');
+                    muatRiwayatDariSheet();
+                } else {
+                    tampilkanToast((res && res.message) || 'Gagal menyimpan', '❌');
+                }
+            } catch (err) {
+                tampilkanToast('Gagal terhubung ke server', '❌');
+            } finally {
+                isSaving = false;
+                btn.disabled = false;
+                btn.textContent = 'Simpan';
+            }
+        }
+
+        // --- FITUR SHARE LINK READ-ONLY PUBLIK (DOMAIN GITHUB PAGES BERSIH) ---
+        function buatUrlShare(notaId) {
+            const baseUrl = window.location.origin + window.location.pathname;
+            return `${baseUrl}?share=${encodeURIComponent(notaId)}`;
+        }
+
+        async function bagikanLinkNota() {
+            if (isSaving) return;
+            const validItems = items.filter(i => i.nama.trim() !== '' || bersihkanAngka(i.harga) > 0);
+            if (validItems.length === 0) {
+                tampilkanToast('Isi nota terlebih dahulu', '⚠️');
+                return;
+            }
+
+            isSaving = true;
+            const btn = document.getElementById('btnShareLink');
+            btn.disabled = true;
+            btn.textContent = 'Menyiapkan...';
+
+            const payload = {
+                notaId: activeNotaId,
+                judul: document.getElementById('storeName').value.trim() || 'NOTA PEMBELIAN',
+                tanggal: document.getElementById('currentDate').textContent,
+                items: validItems.map(i => ({ nama: i.nama.trim(), harga: bersihkanAngka(i.harga) })),
+                total: validItems.reduce((sum, i) => sum + bersihkanAngka(i.harga), 0)
+            };
+
+            try {
+                const res = await apiPost({
+                    action: 'saveNota',
+                    userId: currentUser.userId,
+                    payload: payload
+                });
+
+                if (res && res.success) {
+                    activeNotaId = res.notaId;
+                    muatRiwayatDariSheet();
+                    const shareUrl = buatUrlShare(activeNotaId);
+                    salinTeksKeClipboard(shareUrl, 'Link Share (Hanya-Baca) disalin!');
+                }
+            } catch (err) {
+                tampilkanToast('Gagal membuat link share', '❌');
+            } finally {
+                isSaving = false;
+                btn.disabled = false;
+                btn.textContent = 'Share Link';
+            }
+        }
+
+        function terapkanModeReadOnly(nota) {
+            isReadOnly = true;
+            const storeInput = document.getElementById('storeName');
+            storeInput.value = nota.judul || 'NOTA PEMBELIAN';
+            storeInput.readOnly = true;
+            document.getElementById('currentDate').textContent = nota.tanggal || '';
+
+            items = (nota.items || []).map((it, idx) => ({
+                id: idx + 1,
+                nama: it.nama || '',
+                harga: it.harga || ''
+            }));
+
+            document.getElementById('readOnlyBanner').classList.remove('hidden');
+            document.getElementById('headerControls').classList.add('hidden');
+            document.getElementById('btnTambahBaris').classList.add('hidden');
+            document.getElementById('colActionHeader').classList.add('hidden');
+            document.getElementById('colActionFooter').classList.add('hidden');
+            document.getElementById('middleActions').classList.add('hidden');
+            document.getElementById('btnSimpan').classList.add('hidden');
+
+            renderTabel();
+        }
+
+        function updateHistoryUI() {
+            const badge = document.getElementById('badgeHistory');
+            const subtitle = document.getElementById('historySubtitle');
+            const listContainer = document.getElementById('historyList');
+
+            if (savedNotas.length > 0) {
+                badge.textContent = savedNotas.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            const totalSemua = savedNotas.reduce((sum, n) => sum + (n.total || 0), 0);
+            subtitle.textContent = `${savedNotas.length} nota • Total: Rp ${totalSemua.toLocaleString('id-ID')}`;
+
+            if (savedNotas.length === 0) {
+                listContainer.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">Belum ada nota tersimpan.</p>`;
+                return;
+            }
+
+            listContainer.innerHTML = savedNotas.map(nota => `
+                <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70">
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <h4 class="font-bold text-sm text-slate-800">${escapeHtml(nota.judul)}</h4>
+                            <p class="text-[11px] text-slate-400">${escapeHtml(nota.tanggal)} • ${(nota.items || []).length} item</p>
+                        </div>
+                        <span class="font-extrabold text-sm text-indigo-700">Rp ${(nota.total || 0).toLocaleString('id-ID')}</span>
+                    </div>
+                    <div class="mt-3 flex gap-1.5">
+                        <button type="button" onclick="muatNota('${nota.notaId}')" class="flex-1 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-xl">Buka</button>
+                        <button type="button" onclick="salinLinkDariHistory('${nota.notaId}')" class="py-1.5 px-2.5 bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-xl">Link</button>
+                        <button type="button" onclick="hapusNotaHistory('${nota.notaId}')" class="py-1.5 px-2.5 bg-white text-rose-600 border border-slate-200 text-xs font-medium rounded-xl">Hapus</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function salinLinkDariHistory(notaId) {
+            const shareUrl = buatUrlShare(notaId);
+            salinTeksKeClipboard(shareUrl, 'Link Share disalin!');
+        }
+
+        function muatNota(notaId) {
+            const target = savedNotas.find(n => n.notaId === notaId);
+            if (!target) return;
+            activeNotaId = target.notaId;
+            document.getElementById('storeName').value = target.judul || 'NOTA PEMBELIAN';
+            document.getElementById('currentDate').textContent = target.tanggal || '';
+            items = (target.items || []).map((it, idx) => ({ id: idx + 1, nama: it.nama || '', harga: it.harga || '' }));
+            if (items.length === 0) items = [{ id: 1, nama: '', harga: '' }];
+            renderTabel();
+            tutupHistory();
+            tampilkanToast('Nota dimuat (tekan Simpan untuk update)', '📂');
+        }
+
+        async function hapusNotaHistory(notaId) {
+            try {
+                const res = await apiPost({
+                    action: 'deleteNota',
+                    userId: currentUser.userId,
+                    notaId: notaId
+                });
+                if (res && res.success) {
+                    if (activeNotaId === notaId) activeNotaId = null;
+                    tampilkanToast('Nota dihapus', '🗑️');
+                    muatRiwayatDariSheet();
+                }
+            } catch (err) {
+                tampilkanToast('Gagal menghapus nota', '❌');
+            }
+        }
+
+        // --- FITUR GAMBAR STRUK PNG ---
+        function bagikanGambarNota() {
+            const validItems = items.filter(i => i.nama.trim() !== '' || bersihkanAngka(i.harga) > 0);
+            if (validItems.length === 0) {
+                tampilkanToast('Isi minimal 1 item terlebih dahulu', '⚠️');
+                return;
+            }
+
+            const judul = document.getElementById('storeName').value.trim() || 'NOTA PEMBELIAN';
+            const tanggal = document.getElementById('currentDate').textContent;
+            const total = validItems.reduce((acc, item) => acc + bersihkanAngka(item.harga), 0);
+
+            const canvas = document.createElement('canvas');
+            const scale = 2;
+            const width = 420;
+            const rowHeight = 36;
+            const height = 110 + 38 + (validItems.length * rowHeight) + 95;
+
+            canvas.width = width * scale;
+            canvas.height = height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.fillStyle = '#4f46e5';
+            ctx.fillRect(0, 0, width, 86);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 18px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(judul.toUpperCase(), 24, 38);
+
+            ctx.fillStyle = '#e0e7ff';
+            ctx.font = '12px Inter, sans-serif';
+            ctx.fillText(tanggal, 24, 62);
+
+            let y = 116;
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('NO', 36, y);
+            ctx.textAlign = 'left';
+            ctx.fillText('ITEM', 64, y);
+            ctx.textAlign = 'right';
+            ctx.fillText('HARGA (RP)', width - 24, y);
+
+            y += 12;
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(24, y);
+            ctx.lineTo(width - 24, y);
+            ctx.stroke();
+
+            validItems.forEach((item, idx) => {
+                y += 25;
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '500 12px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(String(idx + 1), 36, y);
+
+                ctx.fillStyle = '#1e293b';
+                ctx.font = '500 13px Inter, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText((item.nama.trim() || 'Item').slice(0, 28), 64, y);
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = '600 13px Inter, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(bersihkanAngka(item.harga).toLocaleString('id-ID'), width - 24, y);
+
+                y += 11;
+                ctx.strokeStyle = '#f1f5f9';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(24, y);
+                ctx.lineTo(width - 24, y);
+                ctx.stroke();
+            });
+
+            y += 6;
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(24, y);
+            ctx.lineTo(width - 24, y);
+            ctx.stroke();
+
+            y += 28;
+            ctx.fillStyle = '#334155';
+            ctx.font = 'bold 14px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('TOTAL', 24, y);
+
+            ctx.fillStyle = '#4338ca';
+            ctx.font = '800 17px Inter, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('Rp ' + total.toLocaleString('id-ID'), width - 24, y);
+
+            y += 28;
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Nota Digital • Dokumen Hanya-Baca', width / 2, y);
+
+            const dataUrl = canvas.toDataURL('image/png');
+            document.getElementById('notaPreviewImg').src = dataUrl;
+            const dlBtn = document.getElementById('btnDownloadImg');
+            dlBtn.href = dataUrl;
+            dlBtn.download = `${judul.replace(/\s+/g, '_')}.png`;
+
+            canvas.toBlob((blob) => { currentNotaBlob = blob; }, 'image/png');
+
+            const modal = document.getElementById('shareImageModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function tutupShareModal() {
+            const modal = document.getElementById('shareImageModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function kirimKeAplikasi() {
+            if (!currentNotaBlob) return;
+            const judul = document.getElementById('storeName').value.trim() || 'Nota_Pembelian';
+            const file = new File([currentNotaBlob], `${judul.replace(/\s+/g, '_')}.png`, { type: 'image/png' });
+
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({ title: judul, files: [file] });
+                } catch (err) {}
+            } else {
+                document.getElementById('btnDownloadImg').click();
+                tampilkanToast('Gambar nota diunduh! Siap dikirim ke WA', '📥');
+            }
+        }
+
+        // --- FUNGSI TABEL & UTILITAS NOTA ---
+        function bukaHistory() {
+            document.getElementById('historyModal').classList.remove('hidden');
+            document.getElementById('historyModal').classList.add('flex');
+        }
+
+        function tutupHistory() {
+            document.getElementById('historyModal').classList.add('hidden');
+            document.getElementById('historyModal').classList.remove('flex');
+        }
+
+        function setTanggalHariIni() {
+            const opsi = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' };
+            document.getElementById('currentDate').textContent = new Date().toLocaleDateString('id-ID', opsi);
+        }
+
+        function formatRibuan(angka) {
+            if (!angka && angka !== 0) return '';
+            const num = parseInt(angka.toString().replace(/\D/g, ''), 10);
+            return isNaN(num) ? '' : num.toLocaleString('id-ID');
+        }
+
+        function bersihkanAngka(str) {
+            if (!str) return 0;
+            const bersih = str.toString().replace(/\D/g, '');
+            return bersih ? parseInt(bersih, 10) : 0;
+        }
+
+        function renderTabel() {
+            const tbody = document.getElementById('notaBody');
+            tbody.innerHTML = '';
+
+            items.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                if (isReadOnly) {
+                    tr.innerHTML = `
+                        <td class="py-2.5 px-1.5 text-center text-slate-400 text-xs">${index + 1}</td>
+                        <td class="py-2.5 px-2 text-slate-800 text-sm font-medium">${escapeHtml(item.nama || 'Item')}</td>
+                        <td class="py-2.5 px-2 text-right font-semibold text-slate-800 text-sm">${formatRibuan(item.harga) || '0'}</td>
+                    `;
+                } else {
+                    tr.innerHTML = `
+                        <td class="py-2 px-1.5 text-center text-slate-400 text-xs">${index + 1}</td>
+                        <td class="py-1.5 px-1">
+                            <input type="text" value="${escapeHtml(item.nama)}" placeholder="Nama barang..." 
+                                   oninput="updateItem(${item.id}, this.value)"
+                                   onkeydown="handleEnter(event, ${index}, 'item')"
+                                   class="w-full bg-transparent px-2 py-1.5 rounded-lg text-sm focus:bg-indigo-50/40 focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                        </td>
+                        <td class="py-1.5 px-1">
+                            <input type="text" inputmode="numeric" value="${formatRibuan(item.harga)}" placeholder="0" 
+                                   oninput="updateHarga(${item.id}, this)"
+                                   onkeydown="handleEnter(event, ${index}, 'harga')"
+                                   class="w-full bg-transparent px-2 py-1.5 rounded-lg text-right font-medium text-sm focus:bg-indigo-50/40 focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                        </td>
+                        <td class="py-1.5 px-1 text-center">
+                            <button type="button" onclick="hapusBaris(${item.id})" class="p-1.5 text-slate-300 hover:text-rose-500">✕</button>
+                        </td>
+                    `;
+                }
+                tbody.appendChild(tr);
+            });
+            hitungTotal();
+        }
+
+        function updateItem(id, nilai) {
+            const target = items.find(i => i.id === id);
+            if (target) target.nama = nilai;
+        }
+
+        function updateHarga(id, inputEl) {
+            const angkaMurni = bersihkanAngka(inputEl.value);
+            const target = items.find(i => i.id === id);
+            if (target) target.harga = angkaMurni > 0 ? angkaMurni : '';
+            inputEl.value = angkaMurni > 0 ? formatRibuan(angkaMurni) : '';
+            hitungTotal();
+        }
+
+        function hitungTotal() {
+            const total = items.reduce((sum, i) => sum + bersihkanAngka(i.harga), 0);
+            document.getElementById('totalHarga').textContent = 'Rp ' + total.toLocaleString('id-ID');
+        }
+
+        function tambahBaris(autoFocus = true) {
+            const newId = items.length > 0 ? Math.max(...items.map(i => i.id)) + 1 : 1;
+            items.push({ id: newId, nama: '', harga: '' });
+            renderTabel();
+            if (autoFocus) {
+                const inputs = document.querySelectorAll('#notaBody tr td:nth-child(2) input');
+                if (inputs.length > 0) inputs[inputs.length - 1].focus();
+            }
+        }
+
+        function hapusBaris(id) {
+            if (items.length <= 1) {
+                items[0].nama = '';
+                items[0].harga = '';
+            } else {
+                items = items.filter(i => i.id !== id);
+            }
+            renderTabel();
+        }
+
+        function handleEnter(event, index, kolom) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const baris = document.querySelectorAll('#notaBody tr');
+                if (kolom === 'item') {
+                    baris[index].querySelector('td:nth-child(3) input').focus();
+                } else if (kolom === 'harga') {
+                    if (index === items.length - 1) tambahBaris(true);
+                    else baris[index + 1].querySelector('td:nth-child(2) input').focus();
+                }
+            }
+        }
+
+        function konfirmasiReset() {
+            document.getElementById('resetModal').classList.remove('hidden');
+            document.getElementById('resetModal').classList.add('flex');
+        }
+
+        function tutupModal() {
+            document.getElementById('resetModal').classList.add('hidden');
+            document.getElementById('resetModal').classList.remove('flex');
+        }
+
+        function notaBaru() {
+            const adaIsi = items.some(i => i.nama.trim() !== '' || bersihkanAngka(i.harga) > 0);
+            if (adaIsi && !activeNotaId) konfirmasiReset();
+            else eksekusiReset();
+        }
+
+        function eksekusiReset() {
+            activeNotaId = null;
+            document.getElementById('storeName').value = 'NOTA PEMBELIAN';
+            setTanggalHariIni();
+            items = [{ id: 1, nama: '', harga: '' }, { id: 2, nama: '', harga: '' }, { id: 3, nama: '', harga: '' }];
+            renderTabel();
+            tutupModal();
+            tampilkanToast('Lembar nota baru siap diisi', '📝');
+        }
+
+        function salinNota() {
+            const judul = document.getElementById('storeName').value.trim() || 'NOTA PEMBELIAN';
+            const tanggal = document.getElementById('currentDate').textContent;
+            let teks = `*${judul}*\n${tanggal}\n------------------------------\n`;
+            let nomor = 1;
+            let adaItem = false;
+
+            items.forEach(item => {
+                const nama = item.nama.trim();
+                const harga = bersihkanAngka(item.harga);
+                if (nama !== '' || harga > 0) {
+                    adaItem = true;
+                    teks += `${nomor}. ${nama || 'Item'} : Rp ${harga.toLocaleString('id-ID')}\n`;
+                    nomor++;
+                }
+            });
+
+            if (!adaItem) {
+                tampilkanToast('Isi minimal 1 item terlebih dahulu', '⚠️');
+                return;
+            }
+            teks += `------------------------------\n*TOTAL : ${document.getElementById('totalHarga').textContent}*`;
+            salinTeksKeClipboard(teks, 'Nota disalin! Siap ditempel ke WA');
+        }
+
+        function salinTeksKeClipboard(teks, pesanSukses) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(teks).then(() => {
+                    tampilkanToast(pesanSukses, '✅');
+                }).catch(() => fallbackCopy(teks, pesanSukses));
+            } else {
+                fallbackCopy(teks, pesanSukses);
+            }
+        }
+
+        function fallbackCopy(teks, pesanSukses) {
+            const textArea = document.createElement('textarea');
+            textArea.value = teks;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                tampilkanToast(pesanSukses, '✅');
+            } catch (err) {
+                tampilkanToast('Gagal menyalin', '❌');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        let toastTimeout;
+        function tampilkanToast(pesan, ikon = '✅') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = pesan;
+            document.getElementById('toastIcon').textContent = ikon;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 2500);
+        }
+
+        function escapeHtml(text) {
+            if (text === null || text === undefined) return '';
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+</body>
+</html>
