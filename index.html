@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Nota Digital Sederhana - Catat transaksi, hitung total otomatis, dan bagikan struk dengan mudah.">
     <title>Nota Digital Sederhana</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="favicon.png">
@@ -343,12 +344,12 @@
             return (params.get('share') || '').trim();
         }
 
-        // Helper pemanggilan GET ke REST API Google Apps Script
-        async function apiGet(params) {
-            const url = new URL(API_URL);
-            Object.keys(params).forEach(k => url.searchParams.append(k, params[k]));
-            const response = await fetch(url.toString(), { method: 'GET' });
-            return await response.json();
+        // Larang mesin pencari mengindeks halaman nota pribadi (?share=...)
+        if (getShareIdFromUrl() !== '') {
+            const metaRobots = document.createElement('meta');
+            metaRobots.name = 'robots';
+            metaRobots.content = 'noindex, nofollow';
+            document.head.appendChild(metaRobots);
         }
 
         // Helper pemanggilan POST ke REST API Google Apps Script
