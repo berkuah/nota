@@ -352,6 +352,14 @@
             document.head.appendChild(metaRobots);
         }
 
+        // Helper pemanggilan GET ke REST API Google Apps Script
+        async function apiGet(params) {
+            const url = new URL(API_URL);
+            Object.keys(params).forEach(k => url.searchParams.append(k, params[k]));
+            const response = await fetch(url.toString());
+            return await response.json();
+        }
+
         // Helper pemanggilan POST ke REST API Google Apps Script
         async function apiPost(payload) {
             const response = await fetch(API_URL, {
